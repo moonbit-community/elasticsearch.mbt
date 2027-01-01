@@ -1,10 +1,6 @@
 ///|
-fn test_header_value(
-  headers : Map[String, String],
-  canonical : String,
-  lowercase : String,
-) -> String {
-  headers.get_or_default(canonical, headers.get_or_default(lowercase, ""))
+fn test_header_value(headers : @http.Headers, name : String) -> String {
+  headers.get_or_default(@http.CaseInsensitiveString(name), "")
 }
 
 ///|
@@ -41,28 +37,25 @@ async test "generated endpoints integrate request rendering http and decoding" {
     let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
     group.add_defer(() => server.close())
     group.spawn_bg(no_wait=true, () => {
-      server.run_forever((request, body, conn) => {
-        let request_body = body.read_all().text()
+      server.run_forever((request, conn) => {
+        let request_body = conn.text.read_all()
         let echo = Json::object({
           "path": Json::string(request.path),
-          "accept": Json::string(
-            test_header_value(request.headers, "Accept", "accept"),
-          ),
+          "accept": Json::string(test_header_value(request.headers, "Accept")),
           "authorization": Json::string(
-            test_header_value(request.headers, "Authorization", "authorization"),
+            test_header_value(request.headers, "Authorization"),
           ),
           "content_type": Json::string(
-            test_header_value(request.headers, "Content-Type", "content-type"),
+            test_header_value(request.headers, "Content-Type"),
           ),
           "client_header": Json::string(
-            test_header_value(request.headers, "X-Client", "x-client"),
+            test_header_value(request.headers, "X-Client"),
           ),
           "body": test_json_body_or_text(request_body),
         })
         if request.path == "/" {
-          conn
-          ..send_response(200, "OK")
-          .write(
+          conn.send_response(200, "OK")
+          conn.text.write(
             Json::object({
               "cluster_name": Json::string("test-cluster"),
               "cluster_uuid": Json::string("uuid-1"),
@@ -72,25 +65,19 @@ async test "generated endpoints integrate request rendering http and decoding" {
             }).stringify(),
           )
         } else if request.path.contains("/_count") {
-          conn
-          ..send_response(200, "OK")
-          .write(
+          conn.send_response(200, "OK")
+          conn.text.write(
             Json::object({
               "count": Json::number(42),
               "_shards": Json::object({ "successful": Json::number(1) }),
             }).stringify(),
           )
         } else if request.path.contains("/_bulk") {
-          let content_type = test_header_value(
-            request.headers,
-            "Content-Type",
-            "content-type",
-          )
+          let content_type = test_header_value(request.headers, "Content-Type")
           if content_type == "application/x-ndjson" &&
             request_body.contains("\n") {
-            conn
-            ..send_response(200, "OK")
-            .write(
+            conn.send_response(200, "OK")
+            conn.text.write(
               Json::object({
                 "errors": Json::boolean(false),
                 "items": Json::array([
@@ -103,19 +90,18 @@ async test "generated endpoints integrate request rendering http and decoding" {
               }).stringify(),
             )
           } else {
-            conn
-            ..send_response(415, "Unsupported Media Type")
-            .write(
+            conn.send_response(415, "Unsupported Media Type")
+            conn.text.write(
               Json::object({ "error": Json::string("bad bulk") }).stringify(),
             )
           }
         } else if request.path.contains("/_search") ||
           request.path.contains("/_doc") {
-          conn..send_response(200, "OK").write(echo.stringify())
+          conn.send_response(200, "OK")
+          conn.text.write(echo.stringify())
         } else {
-          conn
-          ..send_response(404, "Not Found")
-          .write(
+          conn.send_response(404, "Not Found")
+          conn.text.write(
             Json::object({ "error": Json::string(request.path) }).stringify(),
           )
         }
@@ -123,7 +109,7 @@ async test "generated endpoints integrate request rendering http and decoding" {
     })
     let client = @elasticsearch.Client::new(
       @elasticsearch.ClientConfig::new(
-        "http://127.0.0.1:\{server.addr.port()}",
+        "http://127.0.0.1:\{server.local_addr().port}",
         auth=@elasticsearch.Auth::api_key(id="elastic", api_key="secret"),
         compatibility=CompatibleWith8,
         headers={ "X-Client": "integration" },

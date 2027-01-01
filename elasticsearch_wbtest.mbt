@@ -54,18 +54,18 @@ async test "perform_json handles fake server success empty and error responses" 
     let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
     group.add_defer(() => server.close())
     group.spawn_bg(no_wait=true, () => {
-      server.run_forever((request, body, conn) => {
-        let request_body = body.read_all().text()
+      server.run_forever((request, conn) => {
+        let request_body = conn.text.read_all()
         if request.path.contains("/error") {
-          conn..send_response(400, "Bad Request").write("{\"error\":\"bad\"}")
+          conn.send_response(400, "Bad Request")
+          conn.text.write("{\"error\":\"bad\"}")
         } else if request.path.contains("/ndjson") {
           let content_type = request.headers.get_or_default(
-            "Content-Type",
-            request.headers.get_or_default("content-type", ""),
+            @http.CaseInsensitiveString("Content-Type"),
+            "",
           )
-          conn
-          ..send_response(200, "OK")
-          .write(
+          conn.send_response(200, "OK")
+          conn.text.write(
             Json::object({
               "body": Json::string(request_body),
               "content_type": Json::string(content_type),
@@ -74,12 +74,13 @@ async test "perform_json handles fake server success empty and error responses" 
         } else if request.path.contains("/empty") {
           conn.send_response(204, "No Content")
         } else {
-          conn..send_response(200, "OK").write("{\"ok\":true}")
+          conn.send_response(200, "OK")
+          conn.text.write("{\"ok\":true}")
         }
       })
     })
     let client = Client::new(
-      ClientConfig::new("http://127.0.0.1:\{server.addr.port()}"),
+      ClientConfig::new("http://127.0.0.1:\{server.local_addr().port}"),
     )
     defer client.close()
     let ok = client.perform_json(EsRequest::new(Get, "/ok"))

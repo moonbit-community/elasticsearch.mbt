@@ -1182,7 +1182,7 @@ fn generate_v9(endpoints : ArrayView[EndpointSpec]) -> String {
 
 ///|
 async fn read_schema(path : String) -> Array[EndpointSpec] {
-  let json = @json.parse(@fs.read_file(path).text())
+  let json = @json.parse(@fs.read_text(path))
   parse_schema(json)
 }
 
@@ -1204,7 +1204,7 @@ fn compact_source(source : String) -> String {
 
 ///|
 async fn check_file(path : String, expected : String) -> Unit {
-  let current = @fs.read_file(path).text()
+  let current = @fs.read_text(path)
   if compact_source(current) != compact_source(expected) {
     fail("generated file is stale: run `moon run cmd/codegen --target native`")
   }
@@ -1222,13 +1222,13 @@ async fn main {
     check_file(root_output, root_generated)
     check_file(v9_output, v9_generated)
   } else {
-    @fs.write_file(
+    @fs.write_text(
       root_output,
       root_generated,
       create_mode=CreateOrTruncate,
       permission=0o644,
     )
-    @fs.write_file(
+    @fs.write_text(
       v9_output,
       v9_generated,
       create_mode=CreateOrTruncate,

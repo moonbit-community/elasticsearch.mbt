@@ -2,7 +2,7 @@
 package "moonbit-community/elasticsearch"
 
 import {
-  "moonbitlang/async/http",
+  "moonbitlang/core/async/http",
   "moonbitlang/core/builtin",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
@@ -1725,7 +1725,7 @@ pub impl @json.FromJson for ClearScrollResponse
 
 pub struct Client {
   config : ClientConfig
-  mut inner : @http.Client?
+  mut inner : @http.ClientConnection?
 }
 pub async fn Client::async_search_delete(Self, AsyncSearchDeleteRequest) -> EsResponse[Json]
 pub async fn Client::async_search_get(Self, AsyncSearchGetRequest) -> EsResponse[Json]

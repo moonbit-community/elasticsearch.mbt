@@ -72,7 +72,7 @@ pub fn ClientConfig::new(
 ///|
 pub struct Client {
   config : ClientConfig
-  mut inner : @http.Client?
+  mut inner : @http.ClientConnection?
 }
 
 ///|
