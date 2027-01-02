@@ -1,33 +1,38 @@
 ///|
+#derive(Debug)
 enum BodyKind {
   NoBody
   JsonBody(required~ : Bool)
   NdjsonBody(required~ : Bool)
   TextBody(required~ : Bool)
-} derive(Debug)
+}
 
 ///|
+#derive(Debug)
 struct PathParam {
   name : String
   field : String
   required : Bool
-} derive(Debug)
+}
 
 ///|
+#derive(Debug)
 struct FieldSpec {
   name : String
   field : String
   typ : String
   required : Bool
-} derive(Debug)
+}
 
 ///|
+#derive(Debug)
 struct UrlSpec {
   path : String
   required : Array[String]
-} derive(Debug)
+}
 
 ///|
+#derive(Debug)
 struct EndpointSpec {
   name : String
   method_name : String
@@ -43,7 +48,7 @@ struct EndpointSpec {
   body_fields : Array[FieldSpec]
   response_fields : Array[FieldSpec]
   body_kind : BodyKind
-} derive(Debug)
+}
 
 ///|
 let default_input : String = "spec/elasticsearch/v9/schema.json"
@@ -851,9 +856,10 @@ fn write_json_struct(
   add_constructor : Bool,
 ) -> Unit {
   out.write_string("///|\n")
+  out.write_string("#derive(Eq, Debug)\n")
   out.write_string("pub(all) struct \{type_name} {\n")
   write_field_lines(out, fields)
-  out.write_string("} derive(Eq, Debug)\n\n")
+  out.write_string("}\n\n")
   write_json_field_extends(out, type_name)
   write_json_to_json_impl(out, type_name, fields)
   write_json_from_json_impl(out, type_name, fields)
@@ -929,6 +935,7 @@ fn write_response_type(out : StringBuilder, endpoint : EndpointSpec) -> Unit {
 ///|
 fn write_request_struct(out : StringBuilder, endpoint : EndpointSpec) -> Unit {
   out.write_string("///|\n")
+  out.write_string("#derive(Eq, Debug, ToJson, FromJson)\n")
   out.write_string("pub(all) struct \{endpoint.request_type} {\n")
   for param in endpoint.path_params {
     let typ = if param.required { "String" } else { "String?" }
@@ -946,7 +953,7 @@ fn write_request_struct(out : StringBuilder, endpoint : EndpointSpec) -> Unit {
     }
     None => ()
   }
-  out.write_string("} derive(Eq, Debug, ToJson, FromJson)\n\n")
+  out.write_string("}\n\n")
   write_json_field_extends(out, endpoint.request_type)
 }
 
@@ -1182,7 +1189,7 @@ fn generate_v9(endpoints : ArrayView[EndpointSpec]) -> String {
 
 ///|
 async fn read_schema(path : String) -> Array[EndpointSpec] {
-  let json = @json.parse(@fs.read_file(path).text())
+  let json = @json.parse(@fs.read_text(path))
   parse_schema(json)
 }
 
@@ -1204,7 +1211,7 @@ fn compact_source(source : String) -> String {
 
 ///|
 async fn check_file(path : String, expected : String) -> Unit {
-  let current = @fs.read_file(path).text()
+  let current = @fs.read_text(path)
   if compact_source(current) != compact_source(expected) {
     fail("generated file is stale: run `moon run cmd/codegen --target native`")
   }
@@ -1222,13 +1229,13 @@ async fn main {
     check_file(root_output, root_generated)
     check_file(v9_output, v9_generated)
   } else {
-    @fs.write_file(
+    @fs.write_text(
       root_output,
       root_generated,
       create_mode=CreateOrTruncate,
       permission=0o644,
     )
-    @fs.write_file(
+    @fs.write_text(
       v9_output,
       v9_generated,
       create_mode=CreateOrTruncate,

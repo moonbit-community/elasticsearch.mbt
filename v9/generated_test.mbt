@@ -1,10 +1,6 @@
 ///|
-fn test_header_value(
-  headers : Map[String, String],
-  canonical : String,
-  lowercase : String,
-) -> String {
-  headers.get_or_default(canonical, headers.get_or_default(lowercase, ""))
+fn test_header_value(headers : @http.Headers, name : String) -> String {
+  headers.get_or_default(@http.CaseInsensitiveString(name), "")
 }
 
 ///|
@@ -33,12 +29,11 @@ async test "v9 wrappers integrate with root client endpoints" {
     let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
     group.add_defer(() => server.close())
     group.spawn_bg(no_wait=true, () => {
-      server.run_forever((request, body, conn) => {
-        let request_body = body.read_all().text()
+      server.run_forever((request, conn) => {
+        let request_body = conn.text.read_all()
         if request.path == "/" {
-          conn
-          ..send_response(200, "OK")
-          .write(
+          conn.send_response(200, "OK")
+          conn.text.write(
             Json::object({
               "cluster_name": Json::string("wrapper-cluster"),
               "cluster_uuid": Json::string("uuid-v9"),
@@ -48,41 +43,34 @@ async test "v9 wrappers integrate with root client endpoints" {
             }).stringify(),
           )
         } else if request.path.contains("/_msearch") {
-          conn
-          ..send_response(200, "OK")
-          .write(
+          conn.send_response(200, "OK")
+          conn.text.write(
             Json::object({
               "path": Json::string(request.path),
               "content_type": Json::string(
-                test_header_value(
-                  request.headers,
-                  "Content-Type",
-                  "content-type",
-                ),
+                test_header_value(request.headers, "Content-Type"),
               ),
               "body": Json::string(request_body),
             }).stringify(),
           )
         } else if request.path.contains("/_search") {
-          conn
-          ..send_response(200, "OK")
-          .write(
+          conn.send_response(200, "OK")
+          conn.text.write(
             Json::object({
               "path": Json::string(request.path),
               "body": test_json_body_or_text(request_body),
             }).stringify(),
           )
         } else {
-          conn
-          ..send_response(404, "Not Found")
-          .write(
+          conn.send_response(404, "Not Found")
+          conn.text.write(
             Json::object({ "error": Json::string(request.path) }).stringify(),
           )
         }
       })
     })
     let client = @es.Client::new(
-      @es.ClientConfig::new("http://127.0.0.1:\{server.addr.port()}"),
+      @es.ClientConfig::new("http://127.0.0.1:\{server.local_addr().port}"),
     )
     defer client.close()
     let info = @v9.info(client, @v9.InfoRequest::new())

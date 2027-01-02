@@ -65,19 +65,40 @@ fn ClientConfig::request_headers(
 }
 
 ///|
-async fn write_request_body(client : @http.Client, body : RequestBody) -> Unit {
+fn to_http_headers(headers : Map[String, String]) -> @http.Headers {
+  let out : @http.Headers = Map([])
+  for key, value in headers {
+    out[@http.CaseInsensitiveString(key)] = value
+  }
+  out
+}
+
+///|
+fn from_http_headers(headers : @http.Headers) -> Map[String, String] {
+  let out : Map[String, String] = Map([])
+  for key, value in headers {
+    out[key.to_string()] = value
+  }
+  out
+}
+
+///|
+async fn write_request_body(
+  conn : @http.ClientConnection,
+  body : RequestBody,
+) -> Unit {
   match body {
     NoBody => ()
-    JsonBody(json) => client.write(json.stringify())
-    TextBody(text) => client.write(text)
-    BinaryBody(bytes) => client.write(bytes)
-    Ndjson(items) => client.write(encode_ndjson(items))
+    JsonBody(json) => conn.text.write(json.stringify())
+    TextBody(text) => conn.text.write(text)
+    BinaryBody(bytes) => conn.write(bytes)
+    Ndjson(items) => conn.text.write(encode_ndjson(items))
   }
 }
 
 ///|
-fn parse_response_json(data : &@io.Data) -> Json raise EsError {
-  let text = data.text() catch { err => raise Decode(err.to_string()) }
+fn parse_response_json(data : Bytes) -> Json raise EsError {
+  let text = @utf8.decode(data) catch { err => raise Decode(err.to_string()) }
   if text.is_empty() {
     Json::null()
   } else {
@@ -89,7 +110,7 @@ fn parse_response_json(data : &@io.Data) -> Json raise EsError {
 
 ///|
 pub async fn Client::new(config : ClientConfig) -> Client {
-  let inner = @http.Client::Client(config.base_url, headers=Map([]))
+  let inner = @http.ClientConnection(config.base_url, headers=Map([]))
   { config, inner: Some(inner), }
 }
 
@@ -134,13 +155,17 @@ pub async fn Client::perform_json(
     None => raise ClosedClient
   }
   let target = append_query(request.path, request.query)
-  let headers = self.config.request_headers(request)
+  let headers = to_http_headers(self.config.request_headers(request))
   inner.request(request.meth.to_http_method(), target, extra_headers=headers)
   write_request_body(inner, request.body)
   let response = inner.end_request()
   let body = parse_response_json(inner.read_all())
   if response.code >= 200 && response.code < 300 {
-    { status: response.code, headers: response.headers, body, }
+    {
+      status: response.code,
+      headers: from_http_headers(response.headers),
+      body,
+    }
   } else {
     raise Http(status=response.code, reason=response.reason, body~)
   }

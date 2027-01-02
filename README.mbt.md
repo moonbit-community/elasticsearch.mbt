@@ -312,7 +312,7 @@ the exact same behavior as generated endpoints.
 ## Current Boundaries
 
 - Only the `native` target is supported because the client depends on
-  `moonbitlang/async/http`.
+  `moonbitlang/core/async/http`.
 - Some schema constructs intentionally map to `Json` to preserve endpoint
   coverage while avoiding misleading partial models.
 - Generated endpoint method names are derived from Elasticsearch endpoint names
