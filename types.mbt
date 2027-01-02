@@ -1,10 +1,11 @@
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) enum Auth {
   NoAuth
   ApiKey(String)
   BearerToken(String)
   Basic(String, String)
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
 pub extend Auth with Eq::{not_equal, equal}
@@ -27,12 +28,14 @@ pub fn Auth::basic(username~ : String, password~ : String) -> Auth {
 }
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) enum ApiCompatibility {
   Default
   CompatibleWith8
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) enum HttpMethod {
   Get
   Head
@@ -40,24 +43,26 @@ pub(all) enum HttpMethod {
   Put
   Delete
   Patch
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) enum RequestBody {
   NoBody
   JsonBody(Json)
   TextBody(String)
   BinaryBody(Bytes)
   Ndjson(Array[Json])
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) struct ClientConfig {
   base_url : String
   auth : Auth
   compatibility : ApiCompatibility
   default_headers : Map[String, String]
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
 pub fn ClientConfig::new(
@@ -76,13 +81,14 @@ pub struct Client {
 }
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) struct EsRequest {
   meth : HttpMethod
   path : String
   query : Array[(String, String)]
   headers : Map[String, String]
   body : RequestBody
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
 pub fn EsRequest::new(
@@ -96,25 +102,28 @@ pub fn EsRequest::new(
 }
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) struct EsResponse[T] {
   status : Int32
   headers : Map[String, String]
   body : T
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
+#derive(Debug, ToJson)
 pub(all) suberror EsError {
   ClosedClient
   Request(String)
   Decode(String)
   Http(status~ : Int32, reason~ : String, body~ : Json)
-} derive(Debug, ToJson)
+}
 
 ///|
+#derive(Eq, Debug, ToJson)
 pub(all) struct PathVariant {
   template : String
   required : Array[String]
-} derive(Eq, Debug, ToJson)
+}
 
 ///|
 pub fn PathVariant::new(
